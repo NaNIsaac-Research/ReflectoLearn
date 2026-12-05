@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 import torch
@@ -212,12 +212,13 @@ class RefineConfig:
     oxide_thickness_init: float = 5.0
     oxide_sld_init: float = 18.0
     oxide_roughness_init: float = 3.0
-    # Counts at R = 1, for stages with loss="poisson" (the likelihood preset). None: not counting data.
-    counts_scale: float | None = None
+    # Counts at R = 1, for stages with loss="poisson" (the likelihood preset): one number, or one per
+    # point, (Q,) or (B, Q), for a stitched curve (see poisson_deviance_loss). None: not counting data.
+    counts_scale: float | Tensor | None = None
     stages: list[RefineStage] = field(default_factory=_default_stages)
 
     @classmethod
-    def likelihood(cls, counts_scale: float, **overrides) -> RefineConfig:
+    def likelihood(cls, counts_scale: float | Tensor, **overrides) -> RefineConfig:
         """The configuration that reaches the Poisson maximum-likelihood fit (ReflectoLearn#25):
         likelihood_stages() with the count scale of the data. Other fields keep their defaults
         unless overridden.
@@ -758,6 +759,10 @@ def refine_multistart(
 
     sub = rep(substrate) if substrate.shape[0] == B else substrate
     obs, msk = rep(log_r_obs.to(device)), rep(mask.to(device))
+    config = config or RefineConfig()
+    scale = config.counts_scale
+    if isinstance(scale, Tensor) and scale.dim() == 2 and scale.shape[0] == B:
+        config = replace(config, counts_scale=rep(scale))
     p_all, info_all = refine(
         torch.cat(starts),
         sub,

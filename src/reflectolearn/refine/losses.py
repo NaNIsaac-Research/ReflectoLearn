@@ -65,22 +65,31 @@ def log_gradient_loss(r_sim: Tensor, log_r_obs: Tensor, mask: Tensor) -> Tensor:
     return val + 10.0 * grad
 
 
-def poisson_deviance_loss(counts_scale: float) -> LossFn:
+def poisson_deviance_loss(counts_scale: float | Tensor) -> LossFn:
     """Poisson deviance per point for counts = counts_scale · R (counts_scale: counts at R = 1).
 
     Unlike the log losses this is the likelihood of counting data: each point is weighted by its
     counts, and points with zero counts inside the mask contribute too. Built per curve set because
     it needs the count scale, so it is not in LOSS_PRESETS; a stage selects it with loss="poisson".
 
+    counts_scale is one number for a single counting scan, or one per point, shape (Q,) or (B, Q),
+    for a curve stitched from segments counted with different attenuators or times: there a
+    point's counts are (R / dR)², so its scale is R / dR², and one scale for the whole curve would
+    give the attenuated segments far more weight than their counts carry.
+
     It is the likelihood only if counts_scale · 10**log_r_obs are the raw per-point counts on the
     measured points. Values interpolated onto another grid (as `predict.preprocess_measured` does
     for the network) or averaged over equal q are not Poisson counts, and the deviance of such
     values is only an approximation. Pass refine the measured q grid and the raw counts instead.
     """
+    scale = torch.as_tensor(counts_scale, dtype=torch.float64)
+    if not (torch.isfinite(scale).all() and (scale > 0).all()):
+        raise ValueError("counts_scale must be finite and positive")
 
     def loss(r_sim: Tensor, log_r_obs: Tensor, mask: Tensor) -> Tensor:
-        lam = counts_scale * r_sim.double().clamp_min(_EPS)
-        y = counts_scale * torch.pow(10.0, log_r_obs.double())
+        s = scale.to(r_sim.device)
+        lam = s * r_sim.double().clamp_min(_EPS)
+        y = s * torch.pow(10.0, log_r_obs.double())
         dev = 2.0 * (lam - y + torch.special.xlogy(y, y / lam))
         return _masked_mean(dev, mask).to(r_sim.dtype)
 
