@@ -108,7 +108,7 @@ def _default_stages(fine_lr: float = 0.03) -> list[RefineStage]:
             optimize=("thickness", "sld", "tth_offset"),
             loss="correlation",
             steps=200,
-            lr=fine_lr,
+            lr=0.03,
         ),
         # Fine tuning: refine everything (roughness/resolution/Kα2/footprint/oxide)
         #    with a log loss.
