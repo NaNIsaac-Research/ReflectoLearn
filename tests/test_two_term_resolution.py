@@ -92,7 +92,7 @@ def _fit(r: np.ndarray, config: RefineConfig, seed: int = 1):
 
 def _refine(two_term: bool, offset: bool, seed: int = 1) -> tuple[float, float, float]:
     """#14's case: film on Si, dq/q = 2 %, 1e7 counts, bkg 1e-7, refined from the truth."""
-    config = RefineConfig(fit_dq_rel=two_term, fit_tth_offset=offset)
+    config = RefineConfig(fit_dq_rel=two_term, fit_tth_offset=offset, tth_offset_last_stage=False)
     p, info = _fit(smeared(Q_SCAN, LAYERS, 0.02), config, seed)
     return float(p[0, 0]), float(p[0, 2]), float(info.get("dq_rel", [float("nan")])[0])
 
@@ -136,8 +136,8 @@ def test_two_term_model_recovers_both_terms_with_no_prior_on_either(both_terms):
 
 
 def test_constant_model_keeps_its_prior_on_dq(both_terms):
-    """The same weight does act on the default path: dq 0.00256 at 0.2, 0.00055 at 20."""
-    dq, _ = _resolution(both_terms, nuisance_reg=20.0)
+    """The same weight does act on the constant-only model: dq 0.00256 at 0.2, 0.00055 at 20."""
+    dq, _ = _resolution(both_terms, fit_dq_rel=False, nuisance_reg=20.0)
     assert dq < 0.001
 
 

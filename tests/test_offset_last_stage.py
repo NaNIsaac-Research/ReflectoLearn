@@ -66,7 +66,7 @@ def test_offset_stays_at_zero_before_the_last_log_mse_stage(last_stage):
 
 @pytest.fixture(scope="module")
 def constant_model_constant_data():
-    return run(RefineConfig(tth_offset_last_stage=True), "constant")
+    return run(RefineConfig(tth_offset_last_stage=True, fit_dq_rel=False), "constant")
 
 
 def test_correct_model_recovers_the_film_with_the_offset_fitted(constant_model_constant_data):
@@ -78,7 +78,7 @@ def test_correct_model_recovers_the_film_with_the_offset_fitted(constant_model_c
 
 @pytest.fixture(scope="module")
 def original_path():
-    return run(RefineConfig(), "constant")
+    return run(RefineConfig(tth_offset_last_stage=False, fit_dq_rel=False), "constant")
 
 
 @pytest.mark.xfail(strict=True, reason="ReflectoLearn#14: stages 1-2 drag the offset and the SLD")

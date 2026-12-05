@@ -18,7 +18,7 @@ forward-model mismatch from leaking into the parameters of interest (thickness e
   * i0  : intensity scale,  bkg : background (log10)
   * tth_offset : q-axis zero (alignment) offset
   * dq         : resolution (Gaussian q-smearing) — disentangles from roughness
-  * dq_rel     : q-proportional resolution term, sigma(q) = sqrt(dq² + (dq_rel·q)²); off by default
+  * dq_rel     : q-proportional resolution term, sigma(q) = sqrt(dq² + (dq_rel·q)²); on by default
   * footprint  : low-angle beam footprint attenuation (beam > sample) —
                  disentangles from low-angle amplitude
   * oxide      : native oxide / surface layer (nuisance layer between ambient and film)
@@ -166,16 +166,18 @@ class RefineConfig:
     fit_bkg: bool = True  # background (log10)
     fit_tth_offset: bool = True  # q-axis zero offset
     # Fit tth_offset only in the last log_mse stage that lists it, starting from 0, and refit from
-    # that stage on with the offset fixed at 0 for comparison (info["offset_off"]). Off keeps the
-    # original path, where stages 1-2 move the offset too: their scale-insensitive losses let it
-    # slide along the offset-SLD valley of a dense film (ReflectoLearn#14).
-    tth_offset_last_stage: bool = False
+    # that stage on with the offset fixed at 0 for comparison (info["offset_off"]). On by default:
+    # it suits instruments whose 2theta offset is 0.01 deg or more. Off restores the original path,
+    # where stages 1-2 move the offset too: their scale-insensitive losses let it slide along the
+    # offset-SLD valley of a dense film (ReflectoLearn#14).
+    tth_offset_last_stage: bool = True
     fit_dq: bool = True  # resolution (q-smearing)
     # q-proportional resolution, sigma(q) = sqrt(dq² + (dq_rel·q)²): angular divergence gives the
-    # constant part, the wavelength spread the proportional one. Off keeps the constant-only model.
+    # constant part, the wavelength spread the proportional one. On by default; off keeps the
+    # constant-only model.
     # On, neither term gets the Occam prior: the q dependence of the smearing tells them apart, and
     # at dq/q = 2 % the pull, 0.2·(0.02/0.05)², is three times the log-MSE and held dq_rel near 0.009.
-    fit_dq_rel: bool = False
+    fit_dq_rel: bool = True
     fit_kalpha2: bool = True  # Cu Kα2 doublet (matches generator)
     fit_footprint: bool = True  # low-angle footprint attenuation (beam > sample)
     fit_oxide: bool = True  # native oxide (nuisance layer)
@@ -224,8 +226,13 @@ class RefineConfig:
 
         Use it on raw counts on the measured q points (refine's q_grid = the measured q,
         log_r_obs = log10(counts / counts_scale)), not on a curve interpolated onto the model grid:
-        see `poisson_deviance_loss`."""
-        return cls(counts_scale=counts_scale, stages=likelihood_stages(), **overrides)
+        see `poisson_deviance_loss`.
+
+        The offset path and the resolution model stay as the preset was validated with
+        (tth_offset_last_stage and fit_dq_rel off): its stages have no log_mse stage, so the
+        last-stage offset path would leave the offset unfitted."""
+        flags = {"tth_offset_last_stage": False, "fit_dq_rel": False}
+        return cls(counts_scale=counts_scale, stages=likelihood_stages(), **(flags | overrides))
 
 
 def _film_bounds(param_ranges, p_init: Tensor, margin: float) -> dict[str, tuple[Tensor, Tensor]]:

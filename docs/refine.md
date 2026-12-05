@@ -30,7 +30,7 @@ absorbed by the film parameters.
 | `bkg` | background, log10 | `fit_bkg` | on |
 | `tth_offset` | 2θ zero offset, ±0.08° | `fit_tth_offset` | on |
 | `dq` | Gaussian resolution, constant σ_q | `fit_dq` | on |
-| `dq_rel` | q-proportional resolution, σ(q) = √(dq² + (dq_rel·q)²) | `fit_dq_rel` | off |
+| `dq_rel` | q-proportional resolution, σ(q) = √(dq² + (dq_rel·q)²) | `fit_dq_rel` | on |
 | `kalpha2_ratio` | Cu Kα2 doublet | `fit_kalpha2` | on |
 | `footprint` | low-angle footprint attenuation, erf(s·sin θ) | `fit_footprint` | on |
 | `oxide_*` | native-oxide layer on top of the film | `fit_oxide` | on |
@@ -72,10 +72,15 @@ reports metrics before and after it.
 
 The options below have no command-line flag.
 
-- `RefineConfig(tth_offset_last_stage=True)` fits the 2θ offset only in the last log10-MSE stage
+- `tth_offset_last_stage` (on by default) fits the 2θ offset only in the last log10-MSE stage
   that lists it, and also refits from that stage with the offset held at 0. The comparison is in
-  `info["offset_off"]`, and a warning is logged when holding it at 0 fits better.
-- `RefineConfig(fit_dq_rel=True)` adds the q-proportional resolution term.
+  `info["offset_off"]`, and a warning is logged when holding it at 0 fits better. It suits
+  instruments whose 2θ offset is 0.01° or more; with an offset of 0.005° or less,
+  `RefineConfig(fit_tth_offset=False)` loses less on dense films
+  ([#14](https://github.com/NaNIsaac-Research/ReflectoLearn/issues/14)).
+  `RefineConfig(tth_offset_last_stage=False)` fits the offset in every stage that lists it.
+- `fit_dq_rel` (on by default) adds the q-proportional resolution term;
+  `RefineConfig(fit_dq_rel=False)` keeps a constant σ_q.
 - `RefineConfig.likelihood(counts_scale)` replaces the stages with `likelihood_stages()`: no
   correlation stage, a Poisson deviance instead of the log10 MSE, two polishing stages at lr 1e-3
   and 1e-4, and about 30 times the default number of steps. It reaches the Poisson maximum-likelihood
@@ -96,11 +101,10 @@ The options below have no command-line flag.
 
 These are open issues, found on synthetic curves:
 
-- With no angular offset in the data, the default fit moves the 2θ offset towards its bound and the
-  SLD comes out up to 30% low; the offset and the SLD are almost perfectly correlated, and the
-  `2.structure` stage slides along that valley
-  ([#14](https://github.com/NaNIsaac-Research/ReflectoLearn/issues/14)). Thickness is not affected.
-  `tth_offset_last_stage` is the opt-in mitigation; it is off by default.
+- The 2θ offset and the film SLD are almost perfectly correlated
+  ([#14](https://github.com/NaNIsaac-Research/ReflectoLearn/issues/14)). Fitting the offset in every
+  stage puts the SLD of a dense synthetic film with no offset up to 30 % low; the default last-stage
+  path recovers it on `examples/synthetic_film_fit` (43.8 against 45). Thickness is not affected.
 - With the default stages, the fit stops short of the best fit even on curves from its own forward
   model ([#25](https://github.com/NaNIsaac-Research/ReflectoLearn/issues/25)). `RefineConfig.likelihood` is
   the opt-in path that reaches it, at about 30 times the cost.
