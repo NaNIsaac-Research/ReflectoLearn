@@ -36,11 +36,11 @@ def observed(resolution: str, seed: int = 1, true_offset: float = 0.0):
     return torch.log10(r_obs.clamp_min(1e-15)), mask
 
 
-def run(config: RefineConfig, resolution: str, **data):
+def run(config: RefineConfig, resolution: str, start=FILM, **data):
     log_r, mask = observed(resolution, **data)
     with torch.enable_grad():
         return refine(
-            torch.tensor([list(FILM)]),
+            torch.tensor([list(start)]),
             torch.tensor([[20.0, 3.0]]),
             CFG.q_grid,
             log_r,
@@ -78,7 +78,10 @@ def test_correct_model_recovers_the_film_with_the_offset_fitted(constant_model_c
 
 @pytest.fixture(scope="module")
 def original_path():
-    return run(RefineConfig(tth_offset_last_stage=False, fit_dq_rel=False), "constant")
+    config = RefineConfig(
+        tth_offset_last_stage=False, fit_dq_rel=False, stages=_default_stages(fine_lr=0.01)
+    )
+    return run(config, "constant")
 
 
 @pytest.mark.xfail(strict=True, reason="ReflectoLearn#14: stages 1-2 drag the offset and the SLD")
@@ -140,3 +143,16 @@ def test_no_stage_to_fit_the_offset_in_leaves_it_at_zero():
     _, info = run(RefineConfig(stages=stages, tth_offset_last_stage=True), "constant")
     assert float(info["state"]["tth_offset"][0]) == 0.0
     assert "offset_off" not in info
+
+
+@pytest.mark.parametrize(
+    ("true_offset", "measured"),
+    [(0.02, "+0.0079, SLD 42.93, d 250.18"), (-0.03, "-0.0363, SLD 43.78, d 249.71")],
+)
+def test_default_config_recovers_a_true_offset(true_offset, measured):
+    """Lab diffractometers sit near 0.02 deg. Default config from a start away from the truth;
+    tolerances on SLD and thickness are those of examples/synthetic_film_fit."""
+    p, info = run(RefineConfig(), "dq/q", start=(240.0, 5.0, 40.0), true_offset=true_offset)
+    assert float(info["tth_offset"][0]) == pytest.approx(true_offset, abs=0.015), measured
+    assert float(p[0, 2]) == pytest.approx(FILM[2], abs=4.5), measured
+    assert float(p[0, 0]) == pytest.approx(FILM[0], abs=5.0), measured

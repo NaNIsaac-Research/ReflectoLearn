@@ -59,7 +59,7 @@ def test_default_stages_unchanged():
     assert [(s.name, s.loss, s.steps, s.lr) for s in cfg.stages] == [
         ("1.scale", "linear_mse", 120, 0.05),
         ("2.structure", "correlation", 200, 0.03),
-        ("3.fine", "log_mse", 300, 0.01),
+        ("3.fine", "log_mse", 300, 0.03),
     ]
 
 

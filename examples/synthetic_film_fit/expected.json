@@ -8,10 +8,10 @@
   },
   "regression": {
     "about": "What the fit returns today at seed 2026 (not the truth): a change here means the fit changed.",
-    "thickness": {"value": 248.57, "tol": 1.5},
-    "sld": {"value": 43.81, "tol": 1.5},
-    "roughness": {"value": 5.0, "tol": 0.6},
-    "tth_offset": {"value": -0.004, "tol": 0.01},
+    "thickness": {"value": 249.17, "tol": 1.5},
+    "sld": {"value": 44.18, "tol": 1.5},
+    "roughness": {"value": 5.43, "tol": 0.6},
+    "tth_offset": {"value": -0.002, "tol": 0.01},
     "fom_after": {"value": 0.0025, "tol": 0.001}
   }
 }

@@ -87,8 +87,9 @@ class RefineStage:
     q_max: float | None = None  # [Å^-1] upper q bound seen in this stage
 
 
-def _default_stages() -> list[RefineStage]:
-    """Three-stage default strategy adapted to the simple film model."""
+def _default_stages(fine_lr: float = 0.03) -> list[RefineStage]:
+    """Three-stage default strategy adapted to the simple film model. fine_lr=0.01 gives the stages
+    before ReflectoLearn#69."""
     return [
         # Fit intensity, background and alignment (i0, bkg, tth_offset, footprint)
         #    with a linear loss (low-angle amplitude/critical angle; footprint's
@@ -107,7 +108,7 @@ def _default_stages() -> list[RefineStage]:
             optimize=("thickness", "sld", "tth_offset"),
             loss="correlation",
             steps=200,
-            lr=0.03,
+            lr=fine_lr,
         ),
         # Fine tuning: refine everything (roughness/resolution/Kα2/footprint/oxide)
         #    with a log loss.
@@ -128,7 +129,9 @@ def _default_stages() -> list[RefineStage]:
             ),
             loss="log_mse",
             steps=300,
-            lr=0.01,
+            # 0.01 left 8 of 12 synthetic fits unconverged (log10-MSE 0.04-0.055 against 0.002) when
+            # stages 1-2 had moved the film along the offset-SLD valley (ReflectoLearn#69).
+            lr=fine_lr,
         ),
     ]
 
@@ -146,7 +149,7 @@ def likelihood_stages(budget: int = 10) -> list[RefineStage]:
         Adam settles instead of jittering around the optimum.
     About 30 times the default number of steps.
     """
-    scale, _, fine = _default_stages()
+    scale, _, fine = _default_stages(fine_lr=0.01)
     fine = RefineStage(fine.name, fine.optimize, "poisson", fine.steps * budget, fine.lr)
     return [
         RefineStage(scale.name, scale.optimize, scale.loss, scale.steps * budget, scale.lr),

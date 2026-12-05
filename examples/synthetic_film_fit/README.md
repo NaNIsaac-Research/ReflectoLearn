@@ -22,11 +22,11 @@ uv run --group dev pytest -q tests/test_example_synthetic_film_fit.py
 
 | | truth | fit |
 |---|---|---|
-| thickness (Å) | 250 | 248.6 |
-| roughness (Å) | 6 | 5.0 |
-| SLD (1e-6 Å⁻²) | 45 | 43.8 |
+| thickness (Å) | 250 | 249.2 |
+| roughness (Å) | 6 | 5.4 |
+| SLD (1e-6 Å⁻²) | 45 | 44.2 |
 
-The fringe-period start is 250 Å. The fit ends with a 2θ offset of −0.004° and log10-MSE 0.0025.
+The fringe-period start is 250 Å. The fit ends with a 2θ offset of −0.002° and log10-MSE 0.0025.
 
 The data have no angular offset. The 2θ offset and the film SLD are strongly correlated (about 0.99 at the truth). `refine` fits the offset only in its last stage, from 0, together with the q-proportional resolution term (both defaults; [ReflectoLearn#14](https://github.com/NaNIsaac-Research/ReflectoLearn/issues/14) has the reasons), so it does not slide along that valley. With the offset fitted in every stage and a constant resolution, `RefineConfig(tth_offset_last_stage=False, fit_dq_rel=False)`, the same curve gives SLD 31.8, roughness 4.15 and an offset of −0.078° at its ±0.08° bound. The thickness, which comes from the fringe period, is right either way.
 

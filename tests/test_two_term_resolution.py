@@ -105,10 +105,9 @@ def test_two_term_model_recovers_the_film_with_the_offset_fixed():
     assert dq_rel == pytest.approx(0.02, rel=0.1)
 
 
-@pytest.mark.xfail(strict=True, reason="ReflectoLearn#14: the offset drifts in the refine path")
 def test_two_term_model_recovers_the_film_with_the_offset_fitted():
     _, sld, _ = _refine(two_term=True, offset=True)
-    assert sld == pytest.approx(FILM[2], rel=0.05)  # measured: 34.4, offset -0.068 deg
+    assert sld == pytest.approx(FILM[2], rel=0.05)  # 34.4, offset -0.068 deg, with fine_lr 0.01
 
 
 @pytest.fixture(scope="module")

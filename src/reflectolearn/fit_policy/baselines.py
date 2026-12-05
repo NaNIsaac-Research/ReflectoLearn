@@ -13,6 +13,7 @@ from reflectolearn.fit_policy import stack as st
 from reflectolearn.fit_policy.env import BUDGET, FitEnv
 from reflectolearn.fit_policy.stack import L_MAX, Stack
 from reflectolearn.refine import RefineConfig, make_forward, refine
+from reflectolearn.refine.pipeline import _default_stages
 
 NO_STOP_FIRST = 5
 
@@ -249,7 +250,9 @@ def refine_fit(start: Stack, q: np.ndarray, y: np.ndarray, scale: float, *, q_ho
     ok = y > 0
     substrate = torch.tensor([[st.SUB_SLD, st.SUB_ROUGH]])
     # The refine defaults before #14 was settled, which the registered fit_policy runs used.
-    config = RefineConfig(tth_offset_last_stage=False, fit_dq_rel=False)
+    config = RefineConfig(
+        tth_offset_last_stage=False, fit_dq_rel=False, stages=_default_stages(fine_lr=0.01)
+    )
     p, info = refine(
         torch.tensor(start.layers[:1], dtype=torch.float32),
         substrate,

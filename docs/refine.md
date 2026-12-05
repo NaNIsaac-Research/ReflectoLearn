@@ -104,7 +104,8 @@ These are open issues, found on synthetic curves:
 - The 2θ offset and the film SLD are almost perfectly correlated
   ([#14](https://github.com/NaNIsaac-Research/ReflectoLearn/issues/14)). Fitting the offset in every
   stage puts the SLD of a dense synthetic film with no offset up to 30 % low; the default last-stage
-  path recovers it on `examples/synthetic_film_fit` (43.8 against 45). Thickness is not affected.
+  path recovers it on `examples/synthetic_film_fit` (44.2 against 45), and on curves with a true
+  offset of +0.02° or −0.03° it recovers the offset within 0.015°. Thickness is not affected.
 - With the default stages, the fit stops short of the best fit even on curves from its own forward
   model ([#25](https://github.com/NaNIsaac-Research/ReflectoLearn/issues/25)). `RefineConfig.likelihood` is
   the opt-in path that reaches it, at about 30 times the cost.
