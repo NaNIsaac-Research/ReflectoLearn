@@ -20,7 +20,7 @@ from reflectolearn.refine import (
     refine,
     refine_multistart,
 )
-from reflectolearn.refine.pipeline import make_forward
+from reflectolearn.refine.pipeline import _default_stages, make_forward
 
 WL = 1.5406
 S = 1e6  # counts at R = 1
@@ -105,8 +105,19 @@ def test_default_stages_unchanged():
     assert [(s.name, s.loss, s.steps, s.lr) for s in cfg.stages] == [
         ("1.scale", "linear_mse", 120, 0.05),
         ("2.structure", "correlation", 200, 0.03),
+        ("3.fine", "log_mse", 300, 0.03),
+    ]
+
+
+def test_fine_lr_001_gives_the_stages_before_69():
+    """The stages the likelihood preset, C_refine and the original-path tests were run with."""
+    old = _default_stages(fine_lr=0.01)
+    assert [(s.name, s.loss, s.steps, s.lr) for s in old] == [
+        ("1.scale", "linear_mse", 120, 0.05),
+        ("2.structure", "correlation", 200, 0.03),
         ("3.fine", "log_mse", 300, 0.01),
     ]
+    assert [s.optimize for s in old] == [s.optimize for s in _default_stages()]
 
 
 def test_likelihood_stages():

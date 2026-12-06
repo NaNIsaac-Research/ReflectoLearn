@@ -77,7 +77,7 @@ The two GenX tests are skipped without the `genx` extra, the emcee test without 
 The validation so far is **synthetic only**. No measured data ships with the repository.
 
 - `examples/synthetic_film_fit/` simulates counts from a known film with an independent Parratt engine. It then runs them through the fit path that `reflectolearn predict` uses after its network, and compares the result with the known film. `expected.json` keeps the truth (with tolerances) apart from a regression snapshot, and `tests/test_example_synthetic_film_fit.py` checks both.
-- Known limit found by the example: on data with no angular offset, the default `refine` moves the 2θ offset towards its bound and the film SLD comes out about 30% low ([#14](https://github.com/NaNIsaac-Research/ReflectoLearn/issues/14)). The SLD and roughness checks are strict expected failures until that is fixed. The thickness is right.
+- On the example's curve, which has no angular offset, `refine` recovers SLD 44.2 against 45 and roughness 5.4 Å against 6 Å. On curves with a true offset of +0.02° or −0.03° it recovers the offset within 0.015°. The 2θ offset and the film SLD are almost perfectly correlated, so refine fits the offset only in its last stage by default ([#14](https://github.com/NaNIsaac-Research/ReflectoLearn/issues/14)).
 - Measured XRR curves have not been validated yet.
 
 ## Research
