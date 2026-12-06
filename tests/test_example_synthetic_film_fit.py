@@ -1,8 +1,7 @@
 """examples/synthetic_film_fit end to end: synthetic film -> counts -> preprocess -> fit.
 
-Checks the curve's invariants, the fit against the known truth (SLD and roughness are known to
-come out wrong, ReflectoLearn#14, and are strict xfails so a fix shows up), and today's output as
-a regression snapshot. Units: Angstrom, 1/Angstrom, SLD in 1e-6/Angstrom^2.
+Checks the curve's invariants, the fit against the known truth, and today's output as a regression
+snapshot. Units: Angstrom, 1/Angstrom, SLD in 1e-6/Angstrom^2.
 """
 
 import importlib.util
@@ -61,10 +60,6 @@ def test_thickness_matches_the_truth(result):
     _check("fft_thickness", result["fft_thickness"], truth["fft_thickness"])
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="ReflectoLearn#14: refine drifts along the tth_offset-SLD valley, SLD ~30% low",
-)
 @pytest.mark.parametrize("key", ["sld", "roughness"])
 def test_sld_and_roughness_match_the_truth(result, key):
     _check(key, result["fit"][key], EXPECTED["truth"][key])

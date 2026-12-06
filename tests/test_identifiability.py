@@ -91,7 +91,7 @@ def test_counts_model_matches_refine_forward_with_every_effect(fim):
         torch.as_tensor(q, dtype=torch.float32),
         torch.tensor([[fim.SUB_SLD, fim.SUB_ROUGH]]),
         wavelength=fim.WAVELENGTH,
-        config=RefineConfig(),
+        config=RefineConfig(fit_dq_rel=False),
         device=torch.device("cpu"),
     )
     vals = {k: torch.tensor([v], dtype=torch.float32) for k, v in p0.items()}
