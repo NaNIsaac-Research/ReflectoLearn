@@ -177,3 +177,36 @@ def test_likelihood_preset_reaches_the_ml_fit():
     end = fit(cfg)
     assert deviance(lam(end), y).sum() <= d_truth
     assert abs(float(end["thickness"]) / TRUTH["thickness"] - 1) < 0.002
+
+
+def test_likelihood_preset_allows_offsets_to_0_20():
+    assert RefineConfig.likelihood(S).tth_offset_bounds == (-0.20, 0.20)
+    assert RefineConfig().tth_offset_bounds == (-0.08, 0.08)
+
+
+def test_likelihood_preset_recovers_an_offset_beyond_0_08_on_a_stitched_curve():
+    """Below 2θ = 1° the counts come from a segment with a 100x attenuator (ReflectoLearn#71).
+    Measured: offset +0.1118 and SLD 45.27; with ±0.08 the offset rests on +0.08 and SLD is 41.65."""
+    tth = np.linspace(0.2, 6.0, 291)
+    q = torch.as_tensor(4 * math.pi / WL * np.sin(np.radians(tth / 2)), dtype=torch.float32)
+    scale = np.where(tth < 1.0, S / 100, S)
+    cfg = RefineConfig.likelihood(torch.as_tensor(scale), fit_oxide=False)
+    fwd = make_forward(q, SUB, wavelength=WL, config=cfg, device=torch.device("cpu"))
+    truth = {k: torch.tensor([v]) for k, v in (TRUTH | {"tth_offset": 0.11}).items()}
+    with torch.no_grad():
+        r = fwd(truth, EFFECTS).double().numpy()[0]
+    y = np.random.default_rng(0).poisson(scale * r).astype(float)
+    log_r_obs = torch.as_tensor(np.log10(np.maximum(y, scale * 1e-15) / scale), dtype=torch.float32)
+    p, info = refine(
+        torch.tensor([[264.0, 4.8, 45.0]]),
+        SUB,
+        q,
+        log_r_obs[None],
+        torch.ones(1, len(q)),
+        RANGES,
+        wavelength=WL,
+        config=cfg,
+    )
+    assert float(info["tth_offset"][0]) == pytest.approx(0.11, abs=0.015)
+    assert not bool(info["tth_offset_at_bound"][0])
+    assert float(p[0, 2]) == pytest.approx(TRUTH["sld"], rel=0.02)

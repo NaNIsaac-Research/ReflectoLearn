@@ -88,7 +88,9 @@ The options below have no command-line flag.
   onto the model grid. `counts_scale` is one number for a single counting scan. For a curve
   stitched from segments counted with different attenuators or times, pass one value per point,
   R / dR², shape (Q,) or (B, Q): each point then carries its own counts, (R / dR)², and the
-  attenuated segments do not outweigh the rest.
+  attenuated segments do not outweigh the rest. The preset lets the 2θ offset range over ±0.20°
+  (±0.08° elsewhere), since the fringes then set it and measured offsets reach 0.14°; on a curve
+  with a true offset of 0.03° it ends about 0.004° further off than with ±0.08°.
 - `refine_multistart` is what `--alias-check` calls. It refines from half, once and twice the
   starting thickness and from the fringe-period thickness, so it reaches films whose thickness lies
   outside the `trust_margin` window of the start. `fft_thickness` alone gives the thickness of the
