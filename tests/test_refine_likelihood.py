@@ -12,7 +12,14 @@ import numpy as np
 import pytest
 import torch
 
-from reflectolearn.refine import RefineConfig, likelihood_stages, poisson_deviance_loss, refine
+from reflectolearn.refine import (
+    RefineConfig,
+    RefineStage,
+    likelihood_stages,
+    poisson_deviance_loss,
+    refine,
+    refine_multistart,
+)
 from reflectolearn.refine.pipeline import _default_stages, make_forward
 
 WL = 1.5406
@@ -51,6 +58,45 @@ def test_poisson_loss_is_the_mean_deviance():
     y_in = S * 10.0 ** log_r_obs.double().numpy()  # the counts the float32 input carries
     want = deviance(S * r.double().numpy(), y_in).mean()
     assert got == pytest.approx(want, rel=1e-5)
+
+
+def test_per_point_scale_weights_each_point_by_its_counts():
+    """A stitched curve: the first two points come from a segment counted with a 100x attenuator."""
+    r = torch.tensor([[1e-1, 1e-3, 1e-5, 2e-7]])
+    s = np.array([S / 100, S / 100, S, S])
+    y = np.array([[990.0, 11.0, 7.0, 0.0]])
+    log_r_obs = torch.log10(torch.as_tensor(np.maximum(y, s * 1e-15) / s)).float()
+    got = float(poisson_deviance_loss(torch.as_tensor(s))(r, log_r_obs, torch.ones_like(r)))
+    y_in = s * 10.0 ** log_r_obs.double().numpy()
+    want = deviance(s * r.double().numpy(), y_in).mean()
+    assert got == pytest.approx(want, rel=1e-5)
+    one_scale = float(poisson_deviance_loss(S)(r, log_r_obs, torch.ones_like(r)))
+    assert one_scale > 10 * got
+
+
+@pytest.mark.parametrize("bad", [0.0, -1.0, float("nan")])
+def test_counts_scale_must_be_positive(bad):
+    with pytest.raises(ValueError, match="counts_scale"):
+        poisson_deviance_loss(torch.tensor([S, bad]))
+
+
+def test_multistart_repeats_a_per_curve_scale():
+    """(B, Q) scales follow their curves into the stacked starts of refine_multistart."""
+    q = torch.linspace(0.02, 0.2, 50)
+    scale = torch.stack([torch.full((50,), S), torch.full((50,), S / 100)])
+    stage = RefineStage("p", optimize=("thickness",), loss="poisson", steps=2, lr=0.01)
+    p, info = refine_multistart(
+        torch.tensor([[240.0, 6.0, 45.0], [300.0, 6.0, 45.0]]),
+        SUB,
+        q,
+        torch.full((2, 50), -3.0),
+        torch.ones(2, 50),
+        RANGES,
+        wavelength=WL,
+        config=RefineConfig(stages=[stage], counts_scale=scale),
+    )
+    assert p.shape == (2, 3)
+    assert len(info["alias"]["starts"]) == 4
 
 
 def test_default_stages_unchanged():

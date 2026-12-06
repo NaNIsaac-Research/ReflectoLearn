@@ -85,8 +85,13 @@ The options below have no command-line flag.
   correlation stage, a Poisson deviance instead of the log10 MSE, two polishing stages at lr 1e-3
   and 1e-4, and about 30 times the default number of steps. It reaches the Poisson maximum-likelihood
   fit on counting data; use it on raw counts at the measured q points, not on a curve interpolated
-  onto the model grid.
-- `refine_multistart` is what `--alias-check` calls. `fft_thickness` alone gives the thickness of the
+  onto the model grid. `counts_scale` is one number for a single counting scan. For a curve
+  stitched from segments counted with different attenuators or times, pass one value per point,
+  R / dR², shape (Q,) or (B, Q): each point then carries its own counts, (R / dR)², and the
+  attenuated segments do not outweigh the rest.
+- `refine_multistart` is what `--alias-check` calls. It refines from half, once and twice the
+  starting thickness and from the fringe-period thickness, so it reaches films whose thickness lies
+  outside the `trust_margin` window of the start. `fft_thickness` alone gives the thickness of the
   Kiessig fringe period, independent of the network.
 - `reflectolearn.refine.mcmc.sample_posterior` is what `--mcmc-steps` calls.
 - `reflectolearn.staged_refine.refine` takes the same arguments and runs the same strategy on
