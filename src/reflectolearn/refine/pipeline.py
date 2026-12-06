@@ -234,16 +234,8 @@ class RefineConfig:
 
         The offset path and the resolution model stay as the preset was validated with
         (tth_offset_last_stage and fit_dq_rel off): its stages have no log_mse stage, so the
-        last-stage offset path would leave the offset unfitted.
-
-        The 2θ offset may range over ±0.20°, not ±0.08°: with per-point count scales the fringes,
-        not the critical edge, set the offset, and measured offsets of 0.09-0.14° rested on the
-        narrower bound (ReflectoLearn#71)."""
-        flags = {
-            "tth_offset_last_stage": False,
-            "fit_dq_rel": False,
-            "tth_offset_bounds": (-0.20, 0.20),
-        }
+        last-stage offset path would leave the offset unfitted."""
+        flags = {"tth_offset_last_stage": False, "fit_dq_rel": False}
         return cls(counts_scale=counts_scale, stages=likelihood_stages(), **(flags | overrides))
 
 
