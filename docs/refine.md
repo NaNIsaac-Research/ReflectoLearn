@@ -89,6 +89,15 @@ The options below have no command-line flag.
   stitched from segments counted with different attenuators or times, pass one value per point,
   R / dR², shape (Q,) or (B, Q): each point then carries its own counts, (R / dR)², and the
   attenuated segments do not outweigh the rest.
+- `tth_offset_bounds` (default ±0.08°, also in the likelihood preset) is a per-instrument setting.
+  Set it from the instrument's known alignment
+  ([#71](https://github.com/NaNIsaac-Research/ReflectoLearn/issues/71)). On curves from an
+  instrument whose offset is about 0.1°, the fit rests on ±0.08° and the SLD is biased; pass
+  `tth_offset_bounds=(-0.2, 0.2)` there. In `tests/test_refine_likelihood.py`, a stitched curve
+  with a true offset of 0.11° and SLD 45 gives SLD 41.65 on the ±0.08° bound and 45.27 with
+  ±0.20°. Do not widen the bound for an instrument with a small offset. On thin films the offset
+  then trades against the SLD along their correlation and can run to the wider bound, which moves
+  SLD and thickness.
 - `refine_multistart` is what `--alias-check` calls. It refines from half, once and twice the
   starting thickness and from the fringe-period thickness, so it reaches films whose thickness lies
   outside the `trust_margin` window of the start. `fft_thickness` alone gives the thickness of the

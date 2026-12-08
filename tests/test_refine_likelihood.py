@@ -177,3 +177,55 @@ def test_likelihood_preset_reaches_the_ml_fit():
     end = fit(cfg)
     assert deviance(lam(end), y).sum() <= d_truth
     assert abs(float(end["thickness"]) / TRUTH["thickness"] - 1) < 0.002
+
+
+def test_likelihood_preset_keeps_the_default_offset_bound():
+    """The offset bound is a per-instrument setting: the preset does not widen it (ReflectoLearn#71)."""
+    assert (
+        RefineConfig.likelihood(S).tth_offset_bounds
+        == RefineConfig().tth_offset_bounds
+        == (-0.08, 0.08)
+    )
+    assert RefineConfig.likelihood(S, tth_offset_bounds=(-0.2, 0.2)).tth_offset_bounds == (
+        -0.2,
+        0.2,
+    )
+
+
+def test_an_instrument_with_a_large_offset_needs_a_wider_bound():
+    """A stitched curve like a beamline's, 2θ below 1° counted with a 100x attenuator, true offset
+    +0.11°. With the default bound the offset rests on +0.08 and SLD is biased (measured 41.65);
+    passing ±0.20 recovers both (measured +0.1118, SLD 45.27)."""
+    tth = np.linspace(0.2, 6.0, 291)
+    q = torch.as_tensor(4 * math.pi / WL * np.sin(np.radians(tth / 2)), dtype=torch.float32)
+    scale = torch.as_tensor(np.where(tth < 1.0, S / 100, S))
+    cfg = RefineConfig.likelihood(scale, fit_oxide=False)
+    fwd = make_forward(q, SUB, wavelength=WL, config=cfg, device=torch.device("cpu"))
+    truth = {k: torch.tensor([v]) for k, v in (TRUTH | {"tth_offset": 0.11}).items()}
+    with torch.no_grad():
+        r = fwd(truth, EFFECTS).double().numpy()[0]
+    s = scale.numpy()
+    y = np.random.default_rng(0).poisson(s * r).astype(float)
+    log_r_obs = torch.as_tensor(np.log10(np.maximum(y, s * 1e-15) / s), dtype=torch.float32)
+
+    def fit(bounds):
+        config = RefineConfig.likelihood(scale, fit_oxide=False, tth_offset_bounds=bounds)
+        p, info = refine(
+            torch.tensor([[264.0, 4.8, 45.0]]),
+            SUB,
+            q,
+            log_r_obs[None],
+            torch.ones(1, len(q)),
+            RANGES,
+            wavelength=WL,
+            config=config,
+        )
+        return float(info["tth_offset"][0]), bool(info["tth_offset_at_bound"][0]), float(p[0, 2])
+
+    offset, at_bound, sld = fit((-0.08, 0.08))
+    assert at_bound
+    assert sld < 0.95 * TRUTH["sld"]
+    offset, at_bound, sld = fit((-0.20, 0.20))
+    assert offset == pytest.approx(0.11, abs=0.015)
+    assert not at_bound
+    assert sld == pytest.approx(TRUTH["sld"], rel=0.02)
