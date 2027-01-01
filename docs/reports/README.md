@@ -5,7 +5,7 @@ registrations, frozen tags and rebuild commands, is [docs/research](../research/
 **checked** is a finished report; **draft** is not final; **superseded** says what replaced or
 withdrew it. Reports marked *generated* are written by the named script and rewritten on every
 run, so they carry no summary box; their question, result and limits are given below the table.
-All results are on synthetic curves except H-cal2 (repeated public scans).
+All results are on synthetic curves except H-cal2 and experiment 007 (repeated public scans).
 
 ## Start here
 
@@ -22,6 +22,7 @@ All results are on synthetic curves except H-cal2 (repeated public scans).
 
 | Date | Report | Result | Status |
 |---|---|---|---|
+| 2027-01-01 | [Error bars of an XRR fit, tested on 600 measured scans](../repeatability/README.md) | The thickness scatters 1.8 to 4.6 times the stated error; a learned covariance rule is honest in four of six series. | checked |
 | 2026-10-25 | [Research note: are returned XRR fit endpoints basin minima?](../fisher_global/reports/BASIN-NOTE.md) | Returned fit endpoints stand for their basins (supported); a few wrong basins need ≥ 10⁴ counts. | checked |
 | 2026-10-25 | [Basin minimum validation: full run, results and verdicts](../fisher_global/reports/RESULTS-BASIN.md) | Endpoint S₁ represents its basin (supported); 5 R2a and 1 X2e wrong basins need ≥ 10⁴ counts. | checked |
 | 2026-10-25 | [Basin minimum validation: pilot and compute budget](../fisher_global/reports/RESULTS-BASIN-PILOT.md) | Pilot: all ten refinements confirmed; full run estimated at 9.8 CPU h (worst 47); no verdict. | draft |

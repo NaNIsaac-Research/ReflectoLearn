@@ -1,0 +1,28 @@
+{
+ "scans": 100,
+ "points": 704,
+ "cpu": "AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD",
+ "ways": {
+  "one by one, 1 CPU thread": {
+   "fits_per_s": 4.683899106189593,
+   "largest_difference_in_errors": 0.0
+  },
+  "batched, 1 CPU thread": {
+   "fits_per_s": 3.586726279252058,
+   "largest_difference_in_errors": 9.340049002615282e-10
+  },
+  "one by one, GPU": {
+   "fits_per_s": 7.729581757124386,
+   "largest_difference_in_errors": 1.0945850823107738e-09
+  },
+  "batched, GPU": {
+   "fits_per_s": 214.2097195625434,
+   "largest_difference_in_errors": 1.1941151724552528e-09
+  },
+  "batched, 8 CPU threads": {
+   "fits_per_s": 6.778987300509219,
+   "largest_difference_in_errors": 9.340049002615282e-10
+  }
+ },
+ "gpu": "NVIDIA GeForce RTX 5070"
+}

@@ -14,9 +14,9 @@ A 1D CNN trained on simulated curves guesses the film; a staged gradient fit thr
 
 ## Findings
 
+- [The stated error of a measured film thickness is 2 to 5 times too small](docs/FINDINGS.md#f11-the-stated-error-of-a-measured-film-thickness-is-2-to-5-times-too-small)
 - [Returned fit endpoints usually represent the minima of the basins they reach](docs/FINDINGS.md#f10-returned-fit-endpoints-usually-represent-the-minima-of-the-basins-they-reach)
 - [Counts in repeated public scans vary more than Poisson statistics predict](docs/FINDINGS.md#f9-counts-in-repeated-public-scans-vary-more-than-poisson-statistics-predict)
-- [One bilayer is locally determined except for the first film's thickness](docs/FINDINGS.md#f8-one-bilayer-is-locally-determined-except-for-the-first-films-thickness)
 
 [All findings →](docs/FINDINGS.md)
 
@@ -24,6 +24,7 @@ A 1D CNN trained on simulated curves guesses the film; a staged gradient fit thr
 
 | Date | Report | Result |
 |---|---|---|
+| 2027-01-01 | [Error bars of an XRR fit, tested on 600 measured scans](docs/repeatability/README.md) | The thickness scatters 1.8 to 4.6 times the stated error; a learned covariance rule is honest in four of six series. |
 | 2026-10-25 | [Are returned XRR fit endpoints basin minima?](docs/fisher_global/reports/BASIN-NOTE.md) | Returned fit endpoints stand for their basins (supported); a few wrong basins need ≥ 10⁴ counts. |
 | 2026-10-25 | [Basin minimum validation: full run](docs/fisher_global/reports/RESULTS-BASIN.md) | Endpoint S₁ represents its basin (supported); 5 R2a and 1 X2e wrong basins need ≥ 10⁴ counts. |
 | 2026-10-25 | [Synthesis of B-1, B-2 and H-cal2](docs/fisher_global/reports/SYNTHESIS.md) | Fisher-versus-global alone is not a paper; conditional yes inside an identifiability-versus-reach methods paper. |
@@ -74,15 +75,15 @@ The two GenX tests are skipped without the `genx` extra, the emcee test without 
 
 ## Validation
 
-The validation so far is **synthetic only**. No measured data ships with the repository.
+The network and the `refine` command are validated on **synthetic curves only**. No measured data ships with the repository.
 
 - `examples/synthetic_film_fit/` simulates counts from a known film with an independent Parratt engine. It then runs them through the fit path that `reflectolearn predict` uses after its network, and compares the result with the known film. `expected.json` keeps the truth (with tolerances) apart from a regression snapshot, and `tests/test_example_synthetic_film_fit.py` checks both.
 - On the example's curve, which has no angular offset, `refine` recovers SLD 44.2 against 45 and roughness 5.4 Å against 6 Å. On curves with a true offset of +0.02° or −0.03° it recovers the offset within 0.015°. The 2θ offset and the film SLD are almost perfectly correlated, so refine fits the offset only in its last stage by default ([#14](https://github.com/NaNIsaac-Research/ReflectoLearn/issues/14)).
-- Measured XRR curves have not been validated yet.
+- Measured curves: 600 public scans of one Au / Cr / Si film were fitted with a separate Poisson fit, not with `refine` or the network. The thickness agrees with the conventional scan within 0.2 to 1.0 Å of 305 Å, and it scatters 1.8 to 4.6 times as much as the fit states ([report](docs/repeatability/README.md)).
 
 ## Research
 
-The repository also holds a series of registered experiments on synthetic curves. Each has a
+The repository also holds a series of registered experiments, on synthetic curves except where measured scans are named. Each has a
 registration written before its run, run records, a report built by a script from those records,
 and a verdict from the registered rules. The index with every file, verdict and command is
 [`docs/research/README.md`](docs/research/README.md).
@@ -98,6 +99,8 @@ Experiment 001: is a wrong thickness from refine a second solution or a failed f
   to open, when to stop) beats a full fit of every layer count, and why its extra layers fail on
   held-out points. It does not beat the full fit (002); the extra layers compensate for a wrong
   start basin (003); better starts did not remove them (004).
+- **Repeatability (007).** Whether the error a fit states is the scatter of repeated measured scans.
+  It is not: most of the excess is an error of the angle.
 - **Fisher information against global fits (005).** Whether local Fisher information describes what
   a global fit can tell apart. Partly: the low-q share of the discrimination and the overdispersion
   of repeated scans are supported, the Fisher-ratio hypothesis is unresolved.
@@ -109,6 +112,7 @@ Experiment 001: is a wrong thickness from refine a second solution or a failed f
 | 003 | fit policy X2d | wrong-basin cause supported; protocol pass not attributable |
 | 004 | fit policy X2e | fail; basin reading supported |
 | 005 | Fisher against global fits | H-F unresolved; H-W2, H-cal2, H-BM1 supported |
+| 007 | repeatability on measured scans | stated error honest in 0 of 6 series; learned rule in 4 of 6 |
 
 The commits each registration cites are tagged `frozen/exp…`; result files too large for the
 repository are in the release [`research-data-1`](https://github.com/NaNIsaac-Research/ReflectoLearn/releases/tag/research-data-1).

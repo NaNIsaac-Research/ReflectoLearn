@@ -27,9 +27,9 @@ about the registered hypotheses on synthetic data, not general claims.
 | 004 | Fit policy X2e | Does a better start basin remove the extra layers? | fail; basin reading supported | #41 | `frozen/exp004-x2e-e1b15ac` |
 | 005 | Fisher against global fits | Does local Fisher information describe what a global fit can tell apart? | H-F unresolved, H-W2 and H-cal2 supported, H-BM1 supported | fisher-global | `frozen/exp005-basin-51b048a` |
 | 006 | Objective | What do log-type objectives cost against the Poisson likelihood? | registered, not run | this PR | |
+| 007 | [Repeatability](../repeatability/README.md) | Is the error a fit states the scatter of repeated measured scans? | stated error honest in 0 of 6 series, learned rule in 4 of 6 | | |
 
-All results are on synthetic curves except H-cal2 (repeated public scans). No measured film has been
-validated (see the top-level README).
+All results are on synthetic curves except H-cal2 and 007 (repeated public scans of one film).
 
 ## 001: identifiability
 
