@@ -20,11 +20,11 @@ explicit field has no machine-readable verdict. Result and Limits remain the sci
 ## F11: The stated error of a measured film thickness is 2 to 5 times too small
 
 - Question: Is the error a Poisson fit states for a film thickness the scatter of repeated measured scans, and what makes the difference?
-- Result: On 600 public scans of one Au film in six series the thickness scatters 1.8 to 4.6 times the stated error, outside the registered band in all six. A covariance rule learned on scans 1 to 50 is honest in four of six series on scans 51 to 100, and so is a rule from the other five series. The angle carries more than half of the excess variance in five of six.
+- Result: On 600 public scans of one Au film in six series the thickness scatters 1.8 to 4.6 times the stated error, outside the registered band in all six. A second code written apart finds 1.5 to 4.4. A covariance rule learned on scans 1 to 50 is honest in four of six series on scans 51 to 100, and so is a rule from the other five series. The angle carries more than half of the excess variance in five of six.
 - Figure: [repeatability.png](repeatability/repeatability.png)
 - Data and script: [summary.json](repeatability/results/summary.json), [angle.json](repeatability/results/angle.json), [plan.json](repeatability/results/plan.json), [run.py](../experiments/007_repeatability/run.py), [report.py](../experiments/007_repeatability/report.py)
-- Status: draft
-- Limits: One film and one fast-scanning synchrotron instrument; no step-scanning diffractometer. What moved the angle is not identified. The share of the angle rests on the learned rule. The means of the series lie 0.2 to 1.0 Å below the conventional scan, which no error here covers.
+- Status: checked
+- Limits: One film and one fast-scanning synchrotron instrument; no step-scanning diffractometer. What moved the angle is not identified. The share of the angle rests on the learned rule, which the second code did not repeat. Checked: [stated error against scatter with a second code](repeatability/README.md#checked-with-a-second-code). The means of the series lie 0.2 to 1.0 Å below the conventional scan, which no error here covers.
 - Report: [Error bars of an XRR fit, tested on 600 measured scans](repeatability/README.md) (2027-01-01)
 
 ## F10: Returned fit endpoints usually represent the minima of the basins they reach

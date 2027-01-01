@@ -4,7 +4,7 @@
 
 > **Question.** Is the error that a standard X-ray reflectivity fit states for a film thickness the scatter one finds when the measurement is repeated?
 >
-> **Result.** No. On 600 public scans of one Au film the thickness scatters 1.8 to 4.6 times as much as the fit says. A covariance rule learned on half of the scans, or on other series only, makes the error honest in four of six series. Most of the excess is an error of the angle.
+> **Result.** No. On 600 public scans of one Au film the thickness scatters 1.5 to 4.6 times as much as the fit says, by two codes written apart (1.8 to 4.6 here). A covariance rule learned on half of the scans, or on other series only, makes the error honest in four of six series. Most of the excess is an error of the angle.
 >
 > **Limits.** One film and one fast-scanning synchrotron instrument. What moved the angle is not identified. A diffractometer that steps point by point was not tested.
 
@@ -39,6 +39,21 @@ Bold: honest.
 
 The rule adds three terms to the Poisson variance: an intensity that wanders along the scan, an angle that wanders, and a shift and a tilt of the angle that differ from scan to scan ([`wander.py`](../../experiments/007_repeatability/wander.py)).
 
+## Checked with a second code
+
+Another reader repeated the test with own code and own choices, without sight of this one: all 100 scans, q from 0.05 to 0.35 Å⁻¹, points near the turning of the sweep left out. The table gives scatter / Poisson error.
+
+| Exposure | here, scans 51 to 100 | here, with those cuts and all scans | second code, same 7 parameters | second code, SLD of Cr free as well | that, × √χ² |
+|---|---|---|---|---|---|
+| 9.95 ms | 4.52 | 4.70 | 4.59 | 4.40 | 2.97 |
+| 2.45 ms | 4.56 | 4.43 | 4.43 | 4.25 | 3.80 |
+| 950 µs, triangle | 3.12 | 2.32 | 2.37 | 2.22 | 2.10 |
+| 950 µs, sine | 2.12 | 2.59 | 2.58 | 2.48 | 2.37 |
+| 450 µs | 2.28 | 2.24 | 2.24 | 2.08 | 2.05 |
+| 213 µs | 1.76 | 1.56 | 1.56 | 1.54 | 1.54 |
+
+With the same cuts and parameters the two codes agree within 0.11. The larger difference at 950 µs triangle comes from the choice of points and scans: leaving out the turning points raises the stated error from 0.14 to 0.17 Å, while the scatter stays. All intervals of the second code lie above 1.25 as well. It finds the exposure exponent −0.21, Poisson data drawn around the mean curve that scatter as stated, and fringes that move by 0.25 to 0.6 detector pixels from scan to scan. The covariance rule was not repeated.
+
 ## Where the scatter comes from
 
 - **Angle.** In the rule its terms carry more than half of the excess variance in five of six series; 950 µs triangle is the exception with 22 %. Their size at the ends of a scan is 0.0006° to 0.002°. At 9.95 ms the angle wanders with a length of 83 points (0.037 Å⁻¹, 1.2 ms), the same in both directions. In the faster series a shift and a tilt of the whole scan take its place.
@@ -71,12 +86,12 @@ The plan that guards the other parameters reaches the scatter of even counting i
 
 ## Speed
 
-SPEED
+Batched on a GeForce RTX 5070 the fit runs at 214 scans a second, one by one on one CPU thread at 4.7. All ways end in the same minimum within 2 × 10⁻⁹ stated errors. On the CPU batching gains nothing. Other work ran on the processor during the timing.
 
 ## Not registered
 
 - **Control charts** (R7) were computed, but their limits rest on 50 residuals and say nothing firm about rare alarms. They are in `summary.json`.
-- **Vibration.** In scan order the thickness swings with lines near 264 Hz in three series and near 100 Hz in two. They stand above chance, but a sine learned on scans 1 to 50 lowers the scatter of 51 to 100 in one series only (2.45 ms, 0.39 to 0.33 Å). It is a hint, not a correction.
+- **Vibration, a likely part of the cause.** In scan order the thickness swings with lines at 263 to 265 Hz in three series and at 100 Hz in two; the second code finds 261 to 266 Hz and 100 Hz in the same series. A line takes 16 to 36 % of the variance and stands above chance. The source is unknown. One sample a scan cannot tell a frequency from its aliases, but the three series have different scan rates or sweeps. It is no correction: a sine learned on scans 1 to 50 lowers the scatter of 51 to 100 in one series only (2.45 ms, 0.39 to 0.33 Å).
 
 ## Repeat it
 
@@ -91,6 +106,7 @@ uv run python experiments/007_repeatability/plan.py --device cuda
 uv run python experiments/007_repeatability/report.py
 uv run python experiments/007_repeatability/angle.py
 uv run python experiments/007_repeatability/vibration.py
+uv run python experiments/007_repeatability/second_code.py
 uv run python experiments/007_repeatability/speed.py
 uv run python experiments/007_repeatability/figure.py
 ```
