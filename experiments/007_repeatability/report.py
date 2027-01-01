@@ -161,12 +161,44 @@ def one(key: str, every: dict, rng: np.random.Generator) -> dict:
         ),
     }
     out["why"] = why
+    out["reference"] = beside(r, values, sd, out["R2"]["errors"]["poisson"]["stated"], rng)
     sums = {1: pooled([v[:, D] for v in values])}
     for n in run.SUMS:
         g = [np.array(d["sums"][str(n)])[:, D] for d in r["directions"]]
         sums[n] = pooled(g)
     out["R4"] = {str(n): {"exposure_s": n * r["exposure_s"], "sd": v} for n, v in sums.items()}
     return out
+
+
+def beside(
+    r: dict, values: list[np.ndarray], sd: float, counting: float, rng: np.random.Generator
+) -> dict:
+    """Not registered: the scatter as a stretch of the angle scale, and what a second measurement would take out.
+
+    `next_scan` and `same_direction`: SD of the difference of two scans over the SD of one; 1.41 when they share nothing.
+    `same_scan`: what the rule leaves when the angle is known, in Å.
+    """
+    x = np.zeros(sum(len(v) for v in values))
+    for d, v in zip(r["directions"], values, strict=True):
+        x[[s["scan"] for s in d["scans"]]] = v[:, D] - v[:, D].mean()
+
+    def difference(y: np.ndarray, lag: int) -> float:
+        return float((y[lag:] - y[:-lag]).std(ddof=1) / y.std(ddof=1))
+
+    still = [
+        rule_error(d, r["rule"] | dict.fromkeys(("shift", "offset", "stretch"), 0.0))[D] ** 2
+        for d in r["directions"]
+    ]
+    mean = np.mean([v[:, D].mean() for v in values])
+    return {
+        "equivalent_stretch_1e-4": float(np.sqrt(sd**2 - counting**2) / mean * 1e4),
+        "next_scan": difference(x, 1),
+        "same_direction": difference(x, 2),
+        "next_scan_by_chance": percentiles(
+            np.array([difference(rng.permutation(x), 1) for _ in range(RESAMPLES)])
+        ),
+        "same_scan": float(np.sqrt(np.mean(still))),
+    }
 
 
 def slope(x: np.ndarray, y: np.ndarray) -> np.ndarray:
@@ -334,6 +366,7 @@ def main() -> None:
             "in errors",
             round(out["R3"][k]["in_errors"], 1),
         )
+        print("    reference", {n: np.round(v, 2).tolist() for n, v in s["reference"].items()})
     print("slopes", out["R4"])
     print("control", json.dumps(out["R7"], default=float)[:1500])
     (run.OUT / "summary.json").write_text(

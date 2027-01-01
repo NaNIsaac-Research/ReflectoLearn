@@ -23,40 +23,58 @@ def spread(times: np.ndarray, jac: np.ndarray, mu: np.ndarray, excess: np.ndarra
     """Variances of the parameters of a Poisson fit when point j is measured times[j] times and its counts vary `excess` times Poisson."""
     w = times / mu
     a = np.linalg.inv((jac * w[:, None]).T @ jac)
-    return np.diag(a @ ((jac * (w * excess)[:, None]).T @ jac) @ a)
+    return np.diagonal(a @ ((jac * (w * excess)[:, None]).T @ jac) @ a).copy()
 
 
 def optimum(jac: np.ndarray, mu: np.ndarray, excess: np.ndarray, guard: float | None) -> np.ndarray:
-    """Times per point, 0 to MOST with mean MEAN, for the least variance of d_Au; `guard`: no other standard error above that many times even counting."""
-    n = len(mu)
-    j, m, e = (torch.as_tensor(x) for x in (jac / np.sqrt(mu)[:, None], mu, excess))
-    even = torch.as_tensor(spread(np.full(n, float(MEAN)), jac, mu, excess))
-    t = torch.zeros(n, dtype=torch.float64, requires_grad=True)
-    opt = torch.optim.Adam([t], lr=0.05)
+    """Times per point, whole numbers from 0 to MOST with mean MEAN, for the least variance of d_Au.
 
-    def shares() -> torch.Tensor:
-        low, high = -60.0, 60.0
-        with torch.no_grad():  # a shift so that the mean is kept
-            for _ in range(60):
-                mid = (low + high) / 2
-                low, high = (
-                    (mid, high)
-                    if float((MOST * torch.sigmoid(t + mid)).mean()) < MEAN
-                    else (low, mid)
-                )
-        return MOST * torch.sigmoid(t + (low + high) / 2)
+    One measurement at a time moves from the least to the most useful point until no move helps. `guard`: no other
+    standard error above that many times even counting.
+    """
+    even = spread(np.full(len(mu), float(MEAN)), jac, mu, excess)
 
-    for _ in range(3000):
-        k = shares()
-        a = torch.linalg.inv((j * k[:, None]).T @ j)
-        v = torch.diag(a @ ((j * (k * e)[:, None]).T @ j) @ a) / even
-        loss = torch.log(v[1])
+    def worth(k: np.ndarray) -> tuple[float, np.ndarray]:
+        """Logarithm of the variance, with a price on what the guard forbids, and its derivative in each k."""
+        w = k / mu
+        m = np.linalg.inv((jac * w[:, None]).T @ jac)
+        middle = (jac * (w * excess)[:, None]).T @ jac
+        v = np.diagonal(m @ middle @ m)
+        g, h = jac @ m, jac @ (m @ middle @ m)
+        each = (g * g * excess[:, None] - 2 * g * h) / mu[:, None] / v
+        price = np.zeros(len(v))
+        price[1] = 1.0
+        value = np.log(v[1])
         if guard:
-            loss = loss + 20.0 * torch.relu(torch.sqrt(v) / (guard * 0.98) - 1.0).sum()
-        opt.zero_grad()
-        loss.backward()
-        opt.step()
-    return shares().detach().numpy()
+            over = np.log(v / even) - 2 * np.log(guard)
+            over[1] = -1.0
+            value += 30.0 * np.maximum(over, 0).sum()
+            price += 30.0 * (over > 0)
+        return value, each @ price
+
+    k = np.full(len(mu), float(MEAN))
+    value, slope = worth(k)
+    for _ in range(20000):
+        gain = np.argsort(np.where(k < MOST, slope, np.inf))[:12]
+        lose = np.argsort(np.where(k > 0, -slope, np.inf))[:12]
+        for a, b in (
+            (a, b)
+            for n in range(12)
+            for a, b in ((gain[n], lose[0]), (gain[0], lose[n]), (gain[n], lose[n]))
+        ):
+            if a == b or k[a] >= MOST or k[b] <= 0:
+                continue
+            k[a] += 1
+            k[b] -= 1
+            new, new_slope = worth(k)
+            if new < value - 1e-12:
+                value, slope = new, new_slope
+                break
+            k[a] -= 1
+            k[b] += 1
+        else:
+            break
+    return k.astype(int)
 
 
 def whole(times: np.ndarray, least: int = 0) -> np.ndarray:
@@ -112,7 +130,7 @@ def scatter(
     start: np.ndarray,
     device: str,
 ) -> np.ndarray:
-    """SD of the parameters over drawn measurements, points never counted left out."""
+    """SD and mean of the parameters over drawn measurements, points never counted left out."""
     keep = times > 0
     made = draw(times, pool, scans, draws, rng)
     made = [
@@ -127,7 +145,8 @@ def scatter(
     r = xrr.fit(
         xrr.batch(made, device), torch.as_tensor(start, device=device)[None].expand(draws, -1)
     )
-    return r["p"][:, :7].cpu().numpy().std(0, ddof=1)
+    p = r["p"][:, :7].cpu().numpy()
+    return np.stack([p.std(0, ddof=1), p.mean(0)])
 
 
 def main() -> None:
@@ -156,8 +175,8 @@ def main() -> None:
     start = first["p"][0, :7].cpu().numpy()
     plans = {
         "even": np.full(len(mu), MEAN),
-        "A": whole(optimum(jac, mu, excess, None)),
-        "B": whole(optimum(jac, mu, excess, 1.25)),
+        "A": optimum(jac, mu, excess, None),
+        "B": optimum(jac, mu, excess, 1.25),
         "count": count_rule(mu),
     }
     for name, t in plans.items():
@@ -198,18 +217,20 @@ def main() -> None:
     for name, t in plans.items():
         keep = t > 0
         foreseen = np.sqrt(spread(t[keep].astype(float), jac[keep], mu[keep], excess[keep]))
-        sd = scatter(t, pool, every, o.draws, rng, start, o.device) * finite(t, len(test))
+        sd, mean = scatter(t, pool, every, o.draws, rng, start, o.device)
+        sd = sd * finite(t, len(test))
         out["plans"][name] = {
             "times": t.tolist(),
             "foreseen": foreseen.tolist(),
             "sd": sd.tolist(),
+            "mean": mean.tolist(),
             "resampled": [],
         }
         print(name, "foreseen", np.round(foreseen, 3), "found", np.round(sd, 3), flush=True)
     for _ in range(o.resamples):  # the scans, not the draws, limit what is known
         some = np.sort(rng.choice(len(test), len(test)))
         for name, t in plans.items():
-            sd = scatter(t, pool, some, 100, rng, start, o.device) * finite(t, len(test))
+            sd = scatter(t, pool, some, 100, rng, start, o.device)[0] * finite(t, len(test))
             out["plans"][name]["resampled"].append(sd.tolist())
     even = out["plans"]["even"]
     for name in ("A", "B", "count"):
@@ -218,20 +239,21 @@ def main() -> None:
         p["time_factor"] = (even["sd"][1] / p["sd"][1]) ** 2
         p["interval"] = np.percentile(ratio, [2.5, 97.5]).tolist()
         p["worst_other"] = float(max(np.delete(np.array(p["sd"]) / np.array(even["sd"]), 1)))
-        more = int(round(MEAN * p["time_factor"]))
+        p["moves_d_Au"] = p["mean"][1] - even["mean"][1]
+        more = round(MEAN * p["time_factor"])
         if 1 <= more <= 20:
             t = np.full(len(mu), more)
             p["even_with_more"] = {
                 "times": more,
                 "sd": (
-                    scatter(t, pool, every, o.draws, rng, start, o.device) * finite(t, len(test))
+                    scatter(t, pool, every, o.draws, rng, start, o.device)[0] * finite(t, len(test))
                 )[1],
             }
         print(
             name,
             {
                 k: p[k]
-                for k in ("time_factor", "interval", "worst_other", "even_with_more")
+                for k in ("time_factor", "interval", "worst_other", "moves_d_Au", "even_with_more")
                 if k in p
             },
             flush=True,

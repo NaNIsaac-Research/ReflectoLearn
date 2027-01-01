@@ -145,7 +145,7 @@ def main() -> None:
     d.axhline(2, color=ORANGE, lw=1.4, ls="--", label="even")
     f = plan["plans"]["B"]
     d.set(
-        title=f"d  where to count; time factor {f['time_factor']:.2f} ({f['interval'][0]:.2f} to {f['interval'][1]:.2f})",
+        title=f"d  where to count: {f['time_factor']:.1f} x less counting, but d shifts by {f['moves_d_Au']:.2f} Å",
         xlabel="q (1/Å)",
         ylabel="times a point is measured",
         ylim=(0, 13),

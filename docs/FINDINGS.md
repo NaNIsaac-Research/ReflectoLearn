@@ -2,8 +2,7 @@
 
 What this repository has shown so far, newest first. Each item links its evidence.
 
-Results use synthetic curves except F9, which uses repeated public scans. No measured film has been
-validated. F numbers stay fixed; checked refers to the written verification cited in Limits, not a
+Results use synthetic curves except F9 and F11, which use repeated public scans of one film. F numbers stay fixed; checked refers to the written verification cited in Limits, not a
 new run for this index.
 
 Machine-readable fields use `## F<number>: <title>` and `- Status: supported|unresolved|checked|draft`.
@@ -15,8 +14,18 @@ explicit field has no machine-readable verdict. Result and Limits remain the sci
 
 - Question: When an X-ray reflectivity fit returns the wrong structure, does the curve lack the information, or did the search fail?
 - Answer: In the synthetic cases studied the search fails more than the data: three single films are identifiable within the fitting bounds, and of 48 wrong fit endpoints 43 are optimization failures (a split that rests on an amendment not registered beforehand). No analysed condition showed two statistically indistinguishable structures, so no generative model was trained.
-- Not shown: No measured film has been validated. 13 of 18 bilayer conditions are undecided because no start reached the basin of the true structure, and a scripted fitting protocol did not beat a full fit in any of four multilayer test cells.
+- Not shown: The network and `refine` have not been validated on a measured film. 13 of 18 bilayer conditions are undecided because no start reached the basin of the true structure, and a scripted fitting protocol did not beat a full fit in any of four multilayer test cells.
 - Evidence: [identifiability study](identifiability/README.md), [go / no-go](identifiability/generative_go_nogo.md)
+
+## F11: The stated error of a measured film thickness is 2 to 5 times too small
+
+- Question: Is the error a Poisson fit states for a film thickness the scatter of repeated measured scans, and what makes the difference?
+- Result: On 600 public scans of one Au film in six series the thickness scatters 1.8 to 4.6 times the stated error, outside the registered band in all six. A covariance rule learned on scans 1 to 50 is honest in four of six series on scans 51 to 100, and so is a rule from the other five series. The angle carries more than half of the excess variance in five of six.
+- Figure: [repeatability.png](repeatability/repeatability.png)
+- Data and script: [summary.json](repeatability/results/summary.json), [angle.json](repeatability/results/angle.json), [plan.json](repeatability/results/plan.json), [run.py](../experiments/007_repeatability/run.py), [report.py](../experiments/007_repeatability/report.py)
+- Status: draft
+- Limits: One film and one fast-scanning synchrotron instrument; no step-scanning diffractometer. What moved the angle is not identified. The share of the angle rests on the learned rule. The means of the series lie 0.2 to 1.0 Å below the conventional scan, which no error here covers.
+- Report: [Error bars of an XRR fit, tested on 600 measured scans](repeatability/README.md) (2027-01-01)
 
 ## F10: Returned fit endpoints usually represent the minima of the basins they reach
 
