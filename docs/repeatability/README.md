@@ -67,7 +67,7 @@ Plans come from the Fisher information of scans 1 to 50 at 9.95 ms. They were te
 | the same, no other parameter above 1.25 times its error | 0.023 | 3.6 (2.1 to 4.5) | +0.10 |
 | until a fixed number of counts | 0.047 | 0.8 (0.5 to 1.1) | +0.03 |
 
-The plan that guards the other parameters reaches the scatter of even counting in 3.6 times less counting time (2.1 to 4.5), at the price of a shift of 0.10 Å, because the model does not describe the curve fully and other points pull elsewhere. Counting until a fixed number of counts is no better than even counting. Drawing points from different scans removes errors a whole scan shares, so this speaks for instruments that set each point on its own, and only for counting time.
+The plan that guards the other parameters reaches the scatter of even counting in 3.6 times less counting time (2.1 to 4.5), at the price of a shift of 0.10 Å, because the model does not describe the curve fully and other points pull elsewhere. Counting until a fixed number of counts is no better than even counting. It gives every point the same relative noise, and so spends its time where few photons arrive, whether or not the curve there depends on the thickness. Drawing points from different scans removes errors a whole scan shares, so this speaks for instruments that set each point on its own, and only for counting time.
 
 ## Speed
 
