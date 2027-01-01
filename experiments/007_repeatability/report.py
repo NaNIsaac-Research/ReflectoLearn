@@ -17,40 +17,45 @@ RESAMPLES = 2000
 TERMS = {"angle": ("shift", "offset", "stretch"), "intensity": ("gain",)}
 
 
-def pooled(groups: list[np.ndarray]) -> float:
-    """SD about the mean of each direction."""
-    return float(
-        np.sqrt(sum(((g - g.mean()) ** 2).sum() for g in groups) / sum(len(g) - 1 for g in groups))
-    )
+def pooled(groups: list[np.ndarray]) -> np.ndarray:
+    """SD about the mean of each direction, over the last axis."""
+    squares = sum(((g - g.mean(-1, keepdims=True)) ** 2).sum(-1) for g in groups)
+    return np.sqrt(squares / sum(g.shape[-1] - 1 for g in groups))
 
 
-def interval(groups: list[np.ndarray], statistic, rng: np.random.Generator) -> list[float]:
-    """Resampled scans within each direction; `groups` may be (n, k) arrays."""
-    got = [
-        statistic([g[rng.integers(0, len(g), len(g))] for g in groups]) for _ in range(RESAMPLES)
-    ]
-    return np.percentile(got, [2.5, 97.5]).tolist()
+def again(
+    groups: list[np.ndarray], rng: np.random.Generator, times: int = RESAMPLES
+) -> list[np.ndarray]:
+    """Scans drawn again within each direction; a group (..., n) becomes (..., times, n)."""
+    return [g[..., rng.integers(0, g.shape[-1], (times, g.shape[-1]))] for g in groups]
 
 
-def honest(groups: list[np.ndarray], rng: np.random.Generator) -> dict:
-    """`groups`: per direction (n, 2) of value and stated error."""
+def drawn_sd(groups: list[np.ndarray]) -> np.ndarray:
+    """SD of scans drawn again: short by (n - 1) / n in variance, since some come twice."""
+    n = sum(g.shape[-1] for g in groups)
+    return pooled(groups) * np.sqrt(n / (n - len(groups)))
 
-    def ratio(gs: list[np.ndarray]) -> float:
-        return pooled([g[:, 0] for g in gs]) / float(
-            np.median(np.concatenate([g[:, 1] for g in gs]))
-        )
 
+def percentiles(x: np.ndarray) -> list[float]:
+    return np.percentile(x, [2.5, 97.5]).tolist()
+
+
+def honest(values: list[np.ndarray], errors: list[np.ndarray], rng: np.random.Generator) -> dict:
+    """Scatter of the values of each direction against their stated errors."""
+    stated = float(np.median(np.concatenate(errors)))
+    ratio = float(pooled(values) / stated)
+    both = again([np.stack([v, e]) for v, e in zip(values, errors, strict=True)], rng)
+    drawn = drawn_sd([g[0] for g in both]) / np.median(np.concatenate([g[1] for g in both], -1), -1)
     z = np.concatenate(
-        [(g[:, 0] - g[:, 0].mean()) / g[:, 1] / np.sqrt(1 - 1 / len(g)) for g in groups]
+        [(v - v.mean()) / e / np.sqrt(1 - 1 / len(v)) for v, e in zip(values, errors, strict=True)]
     )
-    r = ratio(groups)
     return {
-        "stated": float(np.median(np.concatenate([g[:, 1] for g in groups]))),
-        "ratio": r,
-        "interval": interval(groups, ratio, rng),
+        "stated": stated,
+        "ratio": ratio,
+        "interval": percentiles(drawn),
         "within_1": float((abs(z) < 1).mean()),
         "within_2": float((abs(z) < 2).mean()),
-        "honest": bool(0.8 <= r <= 1.25),
+        "honest": bool(0.8 <= ratio <= 1.25),
     }
 
 
@@ -73,8 +78,8 @@ def one(key: str, every: dict, rng: np.random.Generator) -> dict:
         g = [v[:, k] for v in values]
         out["R1"][name] = {
             "mean": float(np.mean([x.mean() for x in g])),
-            "sd": pooled(g),
-            "interval": interval(g, pooled, rng),
+            "sd": float(pooled(g)),
+            "interval": percentiles(drawn_sd(again(g, rng))),
             "sd_all": float(np.concatenate(g).std(ddof=1)),
             "up_minus_down": float(g[0].mean() - g[1].mean()),
         }
@@ -97,14 +102,12 @@ def one(key: str, every: dict, rng: np.random.Generator) -> dict:
         np.array([rule_error(d, numbers, s["size"])[D] for s in d["scans"][half:]])
         for d in r["directions"]
     ]
-    sd = pooled([v[:, D] for v in test])
+    sd = float(pooled([v[:, D] for v in test]))
+    d_au = [v[:, D] for v in test]
     out["R2"] = {
         "sd": sd,
-        "interval": interval([v[:, D] for v in test], pooled, rng),
-        "errors": {
-            n: honest([np.stack([v[:, D], e], 1) for v, e in zip(test, es, strict=True)], rng)
-            for n, es in errors.items()
-        },
+        "interval": percentiles(drawn_sd(again(d_au, rng))),
+        "errors": {n: honest(d_au, es, rng) for n, es in errors.items()},
     }
     why: dict = {"freed": {}}
     for name in run.FREED:
@@ -166,48 +169,38 @@ def one(key: str, every: dict, rng: np.random.Generator) -> dict:
     return out
 
 
-def slope(x: np.ndarray, y: np.ndarray) -> float:
-    return float(np.polyfit(np.log(x), np.log(y), 1)[0])
+def slope(x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    return np.polyfit(np.log(x), np.log(y), 1)[0]
 
 
 def against_time(every: dict, rng: np.random.Generator) -> dict:
     """Slope over the single scans of the six series, and over sums inside each series."""
-    single = {
-        k: [np.array([s["p"][D] for s in d["scans"]]) for d in r["directions"]]
-        for k, r in every.items()
-    }
-    t = np.array([every[k]["exposure_s"] for k in single])
-    y = np.array([pooled(g) for g in single.values()])
-    got = [
-        slope(
-            t,
-            np.array(
-                [pooled([g[rng.integers(0, len(g), len(g))] for g in gs]) for gs in single.values()]
-            ),
-        )
-        for _ in range(RESAMPLES)
+    single = [
+        [np.array([s["p"][D] for s in d["scans"]]) for d in r["directions"]] for r in every.values()
     ]
+    t = np.array([r["exposure_s"] for r in every.values()])
+    drawn = np.array([drawn_sd(again(g, rng)) for g in single])
     out: dict = {
-        "across": {"slope": slope(t, y), "interval": np.percentile(got, [2.5, 97.5]).tolist()},
+        "across": {
+            "slope": slope(t, np.array([pooled(g) for g in single])),
+            "interval": percentiles(slope(t, drawn)),
+        },
         "inside": {},
     }
     sizes = [n for n in (1, *run.SUMS) if n <= 12]
-    for k, r in every.items():
+    for k, one_series in zip(every, single, strict=True):
         groups = [
-            [
-                np.array([s["p"] for s in d["scans"]])[:, D]
-                if n == 1
-                else np.array(d["sums"][str(n)])[:, D]
-                for d in r["directions"]
-            ]
+            one_series
+            if n == 1
+            else [np.array(d["sums"][str(n)])[:, D] for d in every[k]["directions"]]
             for n in sizes
         ]
-        found = slope(np.array(sizes, float), np.array([pooled(g) for g in groups]))
-        boot = []
-        for _ in range(500):
-            sd = [pooled([g[rng.integers(0, len(g), len(g))] for g in gs]) for gs in groups]
-            boot.append(slope(np.array(sizes, float), np.maximum(sd, 1e-6)))
-        out["inside"][k] = {"slope": found, "interval": np.percentile(boot, [2.5, 97.5]).tolist()}
+        x = np.array(sizes, float)
+        boot = np.maximum(np.array([drawn_sd(again(g, rng)) for g in groups]), 1e-6)
+        out["inside"][k] = {
+            "slope": slope(x, np.array([pooled(g) for g in groups])),
+            "interval": percentiles(slope(x, boot)),
+        }
     return out
 
 
@@ -254,7 +247,7 @@ def control(r: dict, rng: np.random.Generator) -> dict:
         "mean_shift_51_100_sd": float(rest.mean()),
         "charts": {},
     }
-    null = paths(4000, 3000)
+    null = paths(2000, 2000)
     for chart, limit in usual.items():
         hits = 0
         left = rest.copy()
@@ -268,7 +261,7 @@ def control(r: dict, rng: np.random.Generator) -> dict:
             left = left[at:]
         mean_run = float(alarms(null, chart, limit).mean())
         low, high = 0.5, 60.0
-        for _ in range(25):
+        for _ in range(14):
             mid = (low + high) / 2
             low, high = (mid, high) if alarms(null, chart, mid).mean() < 370 else (low, mid)
         entry = {
@@ -279,7 +272,7 @@ def control(r: dict, rng: np.random.Generator) -> dict:
             "drift": {},
         }
         for drift in (0.1, 0.3, 1.0):
-            path = paths(4000, 1000) + drift / sd / 50.0 * np.arange(1, 1001)
+            path = paths(2000, 1000) + drift / sd / 50.0 * np.arange(1, 1001)
             at = alarms(path, chart, high)
             entry["drift"][str(drift)] = {
                 "median": float(np.median(at)),
@@ -342,8 +335,10 @@ def main() -> None:
             round(out["R3"][k]["in_errors"], 1),
         )
     print("slopes", out["R4"])
-    print("control", json.dumps(out["R7"])[:1500])
-    (run.OUT / "summary.json").write_text(json.dumps(out, indent=1), encoding="utf-8", newline="\n")
+    print("control", json.dumps(out["R7"], default=float)[:1500])
+    (run.OUT / "summary.json").write_text(
+        json.dumps(out, indent=1, default=float), encoding="utf-8", newline="\n"
+    )
 
 
 if __name__ == "__main__":
