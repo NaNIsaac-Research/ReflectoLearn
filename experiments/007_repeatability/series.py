@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-DATA = Path(os.environ["DATA"]) / "xrr-public" / "zenodo-18548583"
+DATA = Path(os.environ.get("DATA", "data")) / "xrr-public" / "zenodo-18548583"
 Q_MAX = 0.35
 SERIES = {
     "9.95ms": ("9.95 ms_50 Hz triangle.ort", "43c35b4c4c0df452647328fe33e60f36", 9.95e-3),
